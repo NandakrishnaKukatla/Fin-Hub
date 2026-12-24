@@ -44,14 +44,12 @@ export default function Market() {
                         return res.json();
                     });
 
-                // 4. Fetch Forex
                 const forexPromise = fetch(`${BASE_URL}/forex/rates?base=USD&token=${API_KEY}`)
                     .then(res => {
                         if (!res.ok) throw new Error("Rate limit exceeded or API error on Forex");
                         return res.json();
                     });
 
-                // Resolve everything
                 const [stocksData, newsData, forexData] = await Promise.all([
                     Promise.all(stockPromises),
                     newsPromise,

@@ -17,7 +17,7 @@ const startServer = async () => {
       );
     });
   } catch (err) {
-    console.error(`💥 Critical failure during server bootstrap: ${err.message}`);
+    console.error(`Critical failure during server bootstrap: ${err.message}`);
     process.exit(1);
   }
 };
