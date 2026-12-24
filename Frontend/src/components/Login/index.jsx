@@ -1,10 +1,14 @@
 import { useState, useEffect } from "react";
 import "./index.css";
 import { useNavigate } from "react-router-dom";
-import Cookies from "js-cookie";
 import { useGoogleLogin } from "@react-oauth/google";
-
-const baseUrl = (import.meta.env.VITE_API_BASE_URL || "https://fin-hub.onrender.com").replace(/\/$/, "");
+import {
+    API_BASE_URL,
+    getAuthToken,
+    parseJsonSafe,
+    setAuthToken,
+    verifySession,
+} from "../../utils/auth.js";
 
 const Login = () => {
     const [email, setEmail] = useState("");
@@ -16,33 +20,46 @@ const Login = () => {
 
     const navigate = useNavigate();
     useEffect(() => {
-        const jwtToken = Cookies.get("token");
-        if (jwtToken) {
-            navigate("/home");
-        }
-    }, []);
+        if (!getAuthToken()) return;
+
+        let active = true;
+        const controller = new AbortController();
+
+        verifySession(controller.signal).then((result) => {
+            if (active && result.valid) {
+                navigate("/home", { replace: true });
+            }
+        });
+
+        return () => {
+            active = false;
+            controller.abort();
+        };
+    }, [navigate]);
 
     const handleGoogleLogin = async (credentialResponse) => {
+        if (!credentialResponse?.access_token) {
+            alert("Google Login failed: Missing access token.");
+            return;
+        }
+
         try {
-            const response = await fetch(`${baseUrl}/api/auth/google`, {
+            const response = await fetch(`${API_BASE_URL}/api/auth/google`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ token: credentialResponse.access_token }),
             });
 
-            const data = await response.json();
-            if (data.success) {
-                console.log("Logged in!", data.user);
-
+            const data = await parseJsonSafe(response);
+            if (response.ok && data?.success) {
                 if (!data.token) {
                     alert("Google Login Error: No token received from backend");
                     return;
                 }
-                Cookies.set("token", data.token);
-
-                navigate("/home");
+                setAuthToken(data.token);
+                navigate("/home", { replace: true });
             } else {
-                alert("Google Login failed: " + (data.message || "Unknown error"));
+                alert("Google Login failed: " + (data?.message || `Request failed (${response.status})`));
             }
         } catch (error) {
             alert("Network error during Google Login: " + error.message);
@@ -51,26 +68,29 @@ const Login = () => {
 
     const loginWithGoogle = useGoogleLogin({
         onSuccess: handleGoogleLogin,
-        onError: () => alert("Google popup closed or failed to authorize."),
+        onError: () => alert("Google authorization failed. Please try again."),
+        onNonOAuthError: (err) => {
+            if (err?.type === "popup_closed") return;
+            alert("Google popup could not be opened or was interrupted.");
+        },
     });
 
     const handleSubmit = async (e) => {
         e.preventDefault();
 
         try {
-            const response = await fetch(`${baseUrl}/api/auth/login`, {
+            const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ email, password }),
             });
 
-            const data = await response.json();
-            if (response.ok && data.success) {
-                console.log("Logged in!", data.user);
-                Cookies.set("token", data.token);
-                navigate("/home");
+            const data = await parseJsonSafe(response);
+            if (response.ok && data?.success && data.token) {
+                setAuthToken(data.token);
+                navigate("/home", { replace: true });
             } else {
-                alert(data.message || "Incorrect email or password");
+                alert(data?.message || "Incorrect email or password");
             }
         } catch (error) {
             console.error("Login failed:", error);

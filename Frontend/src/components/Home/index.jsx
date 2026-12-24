@@ -1,16 +1,9 @@
 import React, { useState } from 'react';
-import Cookies from "js-cookie";
-import { useNavigate } from "react-router-dom";
 import UserDetails from '../User-Details';
 import './index.css';
 
 const Home = () => {
-    const navigate = useNavigate();
     const [isModalOpen, setIsModalOpen] = useState(false);
-    const handleLogout = () => {
-        Cookies.remove("token");
-        navigate("/login");
-    };
 
     const testimonialsData = [
         {

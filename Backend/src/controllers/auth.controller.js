@@ -65,3 +65,28 @@ export const googleLogin = asyncHandler(async (req, res) => {
     },
   });
 });
+
+/**
+ * Controller to return the currently authenticated user.
+ */
+export const getMe = asyncHandler(async (req, res) => {
+  const user = await authService.getCurrentUser(req.user._id);
+
+  res.status(200).json({
+    success: true,
+    user,
+    data: { user },
+  });
+});
+
+/**
+ * Controller to revoke the current user's active JWT sessions.
+ */
+export const logout = asyncHandler(async (req, res) => {
+  await authService.logoutUser(req.user._id);
+
+  res.status(200).json({
+    success: true,
+    message: 'Logged out successfully',
+  });
+});

@@ -20,6 +20,15 @@ const userSchema = new mongoose.Schema(
     picture: {
       type: String,
     },
+    googleId: {
+      type: String,
+      unique: true,
+      sparse: true,
+    },
+    tokenVersion: {
+      type: Number,
+      default: 0,
+    },
   },
   {
     timestamps: true,
@@ -29,6 +38,8 @@ const userSchema = new mongoose.Schema(
 const transformUser = (doc, ret) => {
   delete ret.password;
   delete ret.__v;
+  delete ret.tokenVersion;
+  delete ret.googleId;
   return ret;
 };
 

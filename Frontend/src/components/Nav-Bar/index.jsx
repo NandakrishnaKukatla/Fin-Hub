@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'; // Added hooks here
 import { Link, useNavigate } from 'react-router-dom';
-import Cookies from "js-cookie";
+import { logoutSession } from '../../utils/auth.js';
 import './index.css';
 
 const Navbar = () => {
@@ -23,8 +23,8 @@ const Navbar = () => {
         };
     }, []);
 
-    const handleLogout = () => {
-        Cookies.remove("token");
+    const handleLogout = async () => {
+        await logoutSession();
         navigate("/login", { replace: true });
     };
 

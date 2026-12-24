@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import './index.css';
 import { useNavigate } from 'react-router-dom';
-import Cookies from "js-cookie";
 import { useGoogleLogin } from "@react-oauth/google";
-
-const baseUrl = (import.meta.env.VITE_API_BASE_URL || "https://fin-hub.onrender.com").replace(/\/$/, "");
+import {
+    API_BASE_URL,
+    parseJsonSafe,
+    setAuthToken,
+} from "../../utils/auth.js";
 
 const SignUp = () => {
     const [fullName, setFullName] = useState('');
@@ -16,23 +18,28 @@ const SignUp = () => {
     const navigate = useNavigate();
 
     const handleGoogleLogin = async (credentialResponse) => {
+        if (!credentialResponse?.access_token) {
+            alert("Google Signup failed: Missing access token.");
+            return;
+        }
+
         try {
-            const response = await fetch(`${baseUrl}/api/auth/google`, {
+            const response = await fetch(`${API_BASE_URL}/api/auth/google`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ token: credentialResponse.access_token }),
             });
 
-            const data = await response.json();
-            if (data.success) {
+            const data = await parseJsonSafe(response);
+            if (response.ok && data?.success) {
                 if (!data.token) {
                     alert("Google Signup Error: No token received from backend");
                     return;
                 }
-                Cookies.set("token", data.token);
-                navigate("/home");
+                setAuthToken(data.token);
+                navigate("/home", { replace: true });
             } else {
-                alert("Google Signup failed: " + (data.message || "Unknown error"));
+                alert("Google Signup failed: " + (data?.message || `Request failed (${response.status})`));
             }
         } catch (error) {
             alert("Network error during Google Signup: " + error.message);
@@ -41,7 +48,11 @@ const SignUp = () => {
 
     const signupWithGoogle = useGoogleLogin({
         onSuccess: handleGoogleLogin,
-        onError: () => alert("Google popup closed or failed to authorize."),
+        onError: () => alert("Google authorization failed. Please try again."),
+        onNonOAuthError: (err) => {
+            if (err?.type === "popup_closed") return;
+            alert("Google popup could not be opened or was interrupted.");
+        },
     });
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -51,18 +62,18 @@ const SignUp = () => {
         }
 
         try {
-            const response = await fetch("https://fin-hub.onrender.com/api/auth/register", {
+            const response = await fetch(`${API_BASE_URL}/api/auth/register`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ name: fullName, email, password }),
             });
 
-            const data = await response.json();
-            if (response.ok && data.success) {
+            const data = await parseJsonSafe(response);
+            if (response.ok && data?.success) {
                 alert("Registration successful! Please login.");
                 navigate("/login");
             } else {
-                alert(data.message || "Registration failed");
+                alert(data?.message || "Registration failed");
             }
         } catch (error) {
             console.error("Register error:", error);
